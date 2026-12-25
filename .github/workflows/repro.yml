@@ -1,0 +1,26 @@
+name: seatbelt-case-check
+on: [push, workflow_dispatch]
+jobs:
+  repro:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host OS and filesystem case-sensitivity
+        run: |
+          sw_vers
+          node --version
+          t="$HOME/__casecheck"; mkdir -p "$t"; touch "$t/aa"
+          if [ -e "$t/AA" ]; then echo "FILESYSTEM: CASE-INSENSITIVE"; else echo "FILESYSTEM: CASE-SENSITIVE"; fi
+          rm -rf "$t"
+      - name: Fetch sandbox-runtime at 47408b1
+        run: |
+          git clone --quiet https://github.com/anthropics/sandbox-runtime srt
+          cd srt && git checkout --quiet 47408b1 && echo "HEAD=$(git rev-parse HEAD)"
+      - name: Build sandbox-runtime
+        run: |
+          cd srt
+          npm ci --ignore-scripts
+          npm run build
+          test -f dist/cli.js && echo "built dist/cli.js"
+      - name: Reproduce the case-sensitivity write bypass
+        run: bash repro.sh "$GITHUB_WORKSPACE/srt"
